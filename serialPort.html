@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>单片机串口调试助手</title>
+  <!-- 引入Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind自定义主题 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#165DFF',
+            secondary: '#36CFC9',
+            dark: '#1D2129',
+            'dark-light': '#272E3B',
+            success: '#52C41A',
+            danger: '#FF4D4F',
+            warning: '#FAAD14'
+          },
+          fontFamily: {
+            mono: ['Consolas', 'Monaco', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .text-shadow {
+        text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+      }
+      .scrollbar-thin {
+        scrollbar-width: thin;
+      }
+      .scrollbar-thin::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      .scrollbar-thin::-webkit-scrollbar-thumb {
+        background-color: rgba(255,255,255,0.2);
+        border-radius: 3px;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-dark text-gray-200 min-h-screen flex flex-col">
+  <!-- 顶部导航栏 -->
+  <header class="bg-dark-light border-b border-gray-700 shadow-md">
+    <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center space-x-3">
+        <i class="fa fa-microchip text-primary text-2xl"></i>
+        <h1 class="text-xl font-bold text-white">单片机串口调试助手</h1>
+      </div>
+      <div class="flex items-center space-x-4">
+        <span id="connection-status" class="flex items-center text-danger">
+          <i class="fa fa-circle mr-2"></i>未连接
+        </span>
+        <button id="about-btn" class="p-2 hover:bg-gray-700 rounded transition-colors">
+          <i class="fa fa-info-circle"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="flex-1 container mx-auto px-4 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- 左侧：串口配置区 -->
+      <div class="lg:col-span-1 space-y-6">
+        <!-- 串口选择与连接 -->
+        <div class="bg-dark-light rounded-lg shadow-lg p-5 border border-gray-700">
+          <h2 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fa fa-cogs text-secondary mr-2"></i>串口配置
+          </h2>
+          
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm text-gray-400 mb-1">端口选择</label>
+              <div class="flex">
+                <select id="port-select" class="flex-1 bg-dark border border-gray-600 rounded-l px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary">
+                  <option value="">未检测到端口</option>
+                </select>
+                <button id="refresh-ports" class="bg-gray-700 hover:bg-gray-600 px-3 rounded-r transition-colors">
+                  <i class="fa fa-refresh"></i>
+                </button>
+              </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm text-gray-400 mb-1">波特率</label>
+                <select id="baudrate" class="w-full bg-dark border border-gray-600 rounded px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary">
+                  <option value="9600">9600</option>
+                  <option value="19200">19200</option>
+                  <option value="38400">38400</option>
+                  <option value="57600">57600</option>
+                  <option value="115200" selected>115200</option>
+                  <option value="230400">230400</option>
+                  <option value="460800">460800</option>
+                  <option value="921600">921600</option>
+                </select>
+              </div>
+              
+              <div>
+                <label class="block text-sm text-gray-400 mb-1">数据位</label>
+                <select id="databits" class="w-full bg-dark border border-gray-600 rounded px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary">
+                  <option value="8" selected>8</option>
+                  <option value="7">7</option>
+                  <option value="6">6</option>
+                  <option value="5">5</option>
+                </select>
+              </div>
+              
+              <div>
+                <label class="block text-sm text-gray-400 mb-1">停止位</label>
+                <select id="stopbits" class="w-full bg-dark border border-gray-600 rounded px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary">
+                  <option value="1" selected>1</option>
+                  <option value="2">2</option>
+                  <option value="1.5">1.5</option>
+                </select>
+              </div>
+              
+              <div>
+                <label class="block text-sm text-gray-400 mb-1">校验位</label>
+                <select id="parity" class="w-full bg-dark border border-gray-600 rounded px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary">
+                  <option value="none" selected>无</option>
+                  <option value="even">偶校验</option>
+                  <option value="odd">奇校验</option>
+                </select>
+              </div>
+            </div>
+            
+            <button id="connect-btn" class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded transition-colors flex items-center justify-center">
+              <i class="fa fa-plug mr-2"></i>连接串口
+            </button>
+          </div>
+        </div>
+        
+        <!-- 发送设置 -->
+        <div class="bg-dark-light rounded-lg shadow-lg p-5 border border-gray-700">
+          <h2 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fa fa-sliders text-secondary mr-2"></i>发送设置
+          </h2>
+          
+          <div class="space-y-3">
+            <div class="flex items-center">
+              <input type="checkbox" id="auto-newline" class="mr-2 accent-primary">
+              <label for="auto-newline">自动添加换行符</label>
+            </div>
+            
+            <div class="flex items-center">
+              <input type="checkbox" id="hex-send" class="mr-2 accent-primary">
+              <label for="hex-send">十六进制发送</label>
+            </div>
+            
+            <div class="flex items-center">
+              <input type="checkbox" id="timestamp-send" class="mr-2 accent-primary">
+              <label for="timestamp-send">显示发送时间戳</label>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 发送历史 -->
+        <div class="bg-dark-light rounded-lg shadow-lg p-5 border border-gray-700">
+          <h2 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fa fa-history text-secondary mr-2"></i>发送历史
+          </h2>
+          
+          <div id="send-history" class="max-h-40 overflow-y-auto scrollbar-thin text-sm space-y-1">
+            <div class="text-gray-500 italic text-center py-4">暂无发送记录</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 右侧：数据收发区 -->
+      <div class="lg:col-span-2 space-y-6">
+        <!-- 接收数据区 -->
+        <div class="bg-dark-light rounded-lg shadow-lg border border-gray-700 flex flex-col h-[500px]">
+          <div class="p-4 border-b border-gray-700 flex justify-between items-center">
+            <h2 class="text-lg font-semibold flex items-center">
+              <i class="fa fa-receive text-success mr-2"></i>接收数据区
+            </h2>
+            <div class="flex space-x-2">
+              <button id="clear-receive" class="text-sm bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded transition-colors">
+                <i class="fa fa-trash mr-1"></i>清空
+              </button>
+              <button id="auto-scroll" class="text-sm bg-primary/20 hover:bg-primary/30 px-3 py-1 rounded transition-colors">
+                <i class="fa fa-arrow-down mr-1"></i>自动滚动
+              </button>
+              <div class="flex items-center">
+                <input type="checkbox" id="hex-display" class="mr-1 accent-primary">
+                <label for="hex-display" class="text-sm">十六进制显示</label>
+              </div>
+            </div>
+          </div>
+          
+          <div id="receive-area" class="flex-1 p-4 overflow-y-auto scrollbar-thin font-mono text-sm bg-black/30 rounded-b">
+            <div class="text-gray-500 italic">等待接收数据...</div>
+          </div>
+        </div>
+        
+        <!-- 发送数据区 -->
+        <div class="bg-dark-light rounded-lg shadow-lg border border-gray-700">
+          <div class="p-4 border-b border-gray-700">
+            <h2 class="text-lg font-semibold flex items-center">
+              <i class="fa fa-paper-plane text-warning mr-2"></i>发送数据区
+            </h2>
+          </div>
+          
+          <div class="p-4">
+            <textarea id="send-area" rows="4" class="w-full bg-dark border border-gray-600 rounded p-3 focus:outline-none focus:ring-1 focus:ring-primary font-mono text-sm resize-none" placeholder="输入要发送的数据..."></textarea>
+            
+            <div class="mt-4 flex flex-wrap gap-2">
+              <button id="send-btn" class="bg-success hover:bg-success/90 text-white font-medium py-2 px-6 rounded transition-colors flex items-center">
+                <i class="fa fa-paper-plane mr-2"></i>发送
+              </button>
+              <button id="clear-send" class="bg-gray-700 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded transition-colors">
+                <i class="fa fa-trash mr-1"></i>清空
+              </button>
+              <div class="ml-auto flex items-center">
+                <span class="text-sm text-gray-400 mr-2">快捷键: Ctrl+Enter</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 页脚 -->
+  <footer class="bg-dark-light border-t border-gray-700 py-4 mt-6">
+    <div class="container mx-auto px-4 text-center text-gray-500 text-sm">
+      <p>单片机串口调试助手 &copy; 2023 | 使用Web Serial API构建</p>
+    </div>
+  </footer>
+
+  <!-- 关于模态框 -->
+  <div id="about-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 hidden">
+    <div class="bg-dark-light rounded-lg shadow-xl max-w-md w-full p-6 border border-gray-700">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-xl font-bold text-white">关于串口调试助手</h3>
+        <button id="close-modal" class="text-gray-400 hover:text-white">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-gray-300">
+        <p>这是一个基于Web Serial API的串口调试工具，可用于与单片机等设备进行串口通信。</p>
+        <p class="text-sm text-gray-400">
+          <i class="fa fa-info-circle mr-1"></i> 注意：需要现代浏览器支持（Chrome 89+、Edge 89+），且需在HTTPS环境下使用
+        </p>
+        <p class="text-sm text-gray-400">
+          <i class="fa fa-keyboard-o mr-1"></i> 发送快捷键：Ctrl+Enter
+        </p>
+      </div>
+      <div class="mt-5 text-center">
+        <button id="confirm-about" class="bg-primary hover:bg-primary/90 text-white font-medium py-2 px-6 rounded transition-colors">
+          了解了
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 全局变量
+    let port;
+    let reader;
+    let isConnected = false;
+    let autoScroll = true;
+    let receiveBuffer = '';
+    
+    // DOM元素
+    const portSelect = document.getElementById('port-select');
+    const refreshPortsBtn = document.getElementById('refresh-ports');
+    const connectBtn = document.getElementById('connect-btn');
+    const sendBtn = document.getElementById('send-btn');
+    const clearReceiveBtn = document.getElementById('clear-receive');
+    const clearSendBtn = document.getElementById('clear-send');
+    const autoScrollBtn = document.getElementById('auto-scroll');
+    const sendArea = document.getElementById('send-area');
+    const receiveArea = document.getElementById('receive-area');
+    const connectionStatus = document.getElementById('connection-status');
+    const baudrateSelect = document.getElementById('baudrate');
+    const databitsSelect = document.getElementById('databits');
+    const stopbitsSelect = document.getElementById('stopbits');
+    const paritySelect = document.getElementById('parity');
+    const autoNewlineCheckbox = document.getElementById('auto-newline');
+    const hexSendCheckbox = document.getElementById('hex-send');
+    const hexDisplayCheckbox = document.getElementById('hex-display');
+    const timestampSendCheckbox = document.getElementById('timestamp-send');
+    const sendHistoryContainer = document.getElementById('send-history');
+    const aboutBtn = document.getElementById('about-btn');
+    const aboutModal = document.getElementById('about-modal');
+    const closeModalBtn = document.getElementById('close-modal');
+    const confirmAboutBtn = document.getElementById('confirm-about');
+    
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      // 检查浏览器是否支持Web Serial API
+      if (!('serial' in navigator)) {
+        alert('您的浏览器不支持Web Serial API，请使用Chrome 89+或Edge 89+浏览器');
+      } else {
+        refreshPorts();
+      }
+      
+      // 事件监听
+      refreshPortsBtn.addEventListener('click', refreshPorts);
+      connectBtn.addEventListener('click', toggleConnection);
+      sendBtn.addEventListener('click', sendData);
+      clearReceiveBtn.addEventListener('click', clearReceiveArea);
+      clearSendBtn.addEventListener('click', clearSendArea);
+      autoScrollBtn.addEventListener('click', toggleAutoScroll);
+      aboutBtn.addEventListener('click', () => aboutModal.classList.remove('hidden'));
+      closeModalBtn.addEventListener('click', () => aboutModal.classList.add('hidden'));
+      confirmAboutBtn.addEventListener('click', () => aboutModal.classList.add('hidden'));
+      
+      // 快捷键支持 (Ctrl+Enter发送)
+      sendArea.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'Enter') {
+          e.preventDefault();
+          sendData();
+        }
+      });
+      
+      // 点击模态框外部关闭
+      aboutModal.addEventListener('click', (e) => {
+        if (e.target === aboutModal) {
+          aboutModal.classList.add('hidden');
+        }
+      });
+    });
+    
+    // 刷新端口列表
+    async function refreshPorts() {
+      try {
+        // 清空现有选项
+        portSelect.innerHTML = '';
+        
+        // 获取可用串口
+        const ports = await navigator.serial.getPorts();
+        
+        if (ports.length === 0) {
+          const option = document.createElement('option');
+          option.value = '';
+          option.textContent = '未检测到端口，点击连接按钮选择';
+          portSelect.appendChild(option);
+        } else {
+          ports.forEach(p => {
+            const option = document.createElement('option');
+            option.value = p.path;
+            option.textContent = p.path || `端口 ${ports.indexOf(p) + 1}`;
+            portSelect.appendChild(option);
+          });
+        }
+      } catch (error) {
+        console.error('刷新端口失败:', error);
+        showMessage(receiveArea, `[错误] 刷新端口失败: ${error.message}`, 'text-danger');
+      }
+    }
+    
+    // 切换连接状态
+    async function toggleConnection() {
+      if (isConnected) {
+        await disconnect();
+      } else {
+        await connect();
+      }
+    }
+    
+    // 连接串口
+    async function connect() {
+      try {
+        // 如果没有已选择的端口，请求用户选择
+        if (!port) {
+          port = await navigator.serial.requestPort();
+          await refreshPorts();
+        }
+        
+        // 打开串口
+        const baudrate = parseInt(baudrateSelect.value);
+        const databits = parseInt(databitsSelect.value);
+        let stopbits;
+        if (stopbitsSelect.value === '1.5') {
+          stopbits = 1.5;
+        } else {
+          stopbits = parseInt(stopbitsSelect.value);
+        }
+        
+        await port.open({
+          baudRate: baudrate,
+          dataBits: databits,
+          stopBits: stopbits,
+          parity: paritySelect.value,
+          flowControl: 'none'
+        });
+        
+        // 更新UI
+        isConnected = true;
+        connectBtn.innerHTML = '<i class="fa fa-unplug mr-2"></i>断开连接';
+        connectBtn.classList.remove('bg-primary');
+        connectBtn.classList.add('bg-danger');
+        connectionStatus.innerHTML = '<i class="fa fa-circle mr-2"></i>已连接: ' + port.path;
+        connectionStatus.classList.remove('text-danger');
+        connectionStatus.classList.add('text-success');
+        
+        // 开始监听接收数据
+        startReading();
+        
+        showMessage(receiveArea, `[信息] 已连接到 ${port.path}，波特率 ${baudrate}`, 'text-secondary');
+      } catch (error) {
+        console.error('连接失败:', error);
+        showMessage(receiveArea, `[错误] 连接失败: ${error.message}`, 'text-danger');
+        port = null;
+      }
+    }
+    
+    // 断开连接
+    async function disconnect() {
+      try {
+        if (reader) {
+          await reader.cancel();
+          reader = null;
+        }
+        
+        if (port) {
+          await port.close();
+          port = null;
+        }
+        
+        // 更新UI
+        isConnected = false;
+        connectBtn.innerHTML = '<i class="fa fa-plug mr-2"></i>连接串口';
+        connectBtn.classList.remove('bg-danger');
+        connectBtn.classList.add('bg-primary');
+        connectionStatus.innerHTML = '<i class="fa fa-circle mr-2"></i>未连接';
+        connectionStatus.classList.remove('text-success');
+        connectionStatus.classList.add('text-danger');
+        
+        showMessage(receiveArea, '[信息] 已断开连接', 'text-secondary');
+      } catch (error) {
+        console.error('断开连接失败:', error);
+        showMessage(receiveArea, `[错误] 断开连接失败: ${error.message}`, 'text-danger');
+      }
+    }
+    
+    // 开始读取串口数据
+    async function startReading() {
+      try {
+        while (port.readable && isConnected) {
+          reader = port.readable.getReader();
+          
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) {
+                break;
+              }
+              
+              // 处理接收到的数据
+              if (value) {
+                processReceivedData(value);
+              }
+            }
+          } catch (error) {
+            console.error('读取数据错误:', error);
+            showMessage(receiveArea, `[错误] 读取数据错误: ${error.message}`, 'text-danger');
+          } finally {
+            reader.releaseLock();
+          }
+        }
+      } catch (error) {
+        console.error('读取数据失败:', error);
+        showMessage(receiveArea, `[错误] 读取数据失败: ${error.message}`, 'text-danger');
+      }
+    }
+    
+    // 处理接收到的数据
+    function processReceivedData(data) {
+      const hexDisplay = hexDisplayCheckbox.checked;
+      let text;
+      
+      if (hexDisplay) {
+        // 转换为十六进制显示
+        text = Array.from(data).map(byte => byte.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+      } else {
+        // 转换为文本显示
+        text = new TextDecoder().decode(data);
+      }
+      
+      // 添加时间戳
+      const timestamp = new Date().toLocaleTimeString();
+      const timestampElement = document.createElement('span');
+      timestampElement.className = 'text-gray-500 mr-2';
+      timestampElement.textContent = `[${timestamp}]`;
+      
+      // 创建数据元素
+      const dataElement = document.createElement('span');
+      dataElement.className = 'text-success';
+      dataElement.textContent = text + (hexDisplay ? ' ' : '');
+      
+      // 创建换行元素
+      const lineBreak = document.createElement('br');
+      
+      // 清空初始提示
+      if (receiveArea.innerHTML.includes('等待接收数据...')) {
+        receiveArea.innerHTML = '';
+      }
+      
+      // 添加到接收区
+      receiveArea.appendChild(timestampElement);
+      receiveArea.appendChild(dataElement);
+      receiveArea.appendChild(lineBreak);
+      
+      // 自动滚动
+      if (autoScroll) {
+        receiveArea.scrollTop = receiveArea.scrollHeight;
+      }
+    }
+    
+    // 发送数据
+    async function sendData() {
+      if (!isConnected || !port || !port.writable) {
+        showMessage(receiveArea, '[错误] 未连接到串口', 'text-danger');
+        return;
+      }
+      
+      const data = sendArea.value.trim();
+      if (!data) return;
+      
+      try {
+        const writer = port.writable.getWriter();
+        let uint8Array;
+        
+        if (hexSendCheckbox.checked) {
+          // 处理十六进制发送
+          const hexString = data.replace(/\s+/g, ''); // 移除所有空格
+          if (!/^[0-9A-Fa-f]*$/.test(hexString)) {
+            showMessage(receiveArea, '[错误] 十六进制格式不正确', 'text-danger');
+            return;
+          }
+          
+          // 确保长度为偶数
+          const paddedHex = hexString.length % 2 === 0 ? hexString : `0${hexString}`;
+          uint8Array = new Uint8Array(paddedHex.length / 2);
+          
+          for (let i = 0; i < paddedHex.length; i += 2) {
+            uint8Array[i / 2] = parseInt(paddedHex.substr(i, 2), 16);
+          }
+        } else {
+          // 处理文本发送
+          let text = data;
+          if (autoNewlineCheckbox.checked) {
+            text += '\r\n'; // 添加换行符
+          }
+          uint8Array = new TextEncoder().encode(text);
+        }
+        
+        // 发送数据
+        await writer.write(uint8Array);
+        await writer.releaseLock();
+        
+        // 显示发送的信息
+        const timestamp = timestampSendCheckbox.checked ? `[${new Date().toLocaleTimeString()}] ` : '';
+        const displayText = hexSendCheckbox.checked 
+          ? Array.from(uint8Array).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ')
+          : data;
+          
+        showMessage(receiveArea, `${timestamp}[发送] ${displayText}`, 'text-warning');
+        
+        // 添加到发送历史
+        addToSendHistory(data);
+        
+        // 清空发送区
+        clearSendArea();
+      } catch (error) {
+        console.error('发送数据失败:', error);
+        showMessage(receiveArea, `[错误] 发送数据失败: ${error.message}`, 'text-danger');
+      }
+    }
+    
+    // 添加到发送历史
+    function addToSendHistory(data) {
+      // 清空初始提示
+      if (sendHistoryContainer.innerHTML.includes('暂无发送记录')) {
+        sendHistoryContainer.innerHTML = '';
+      }
+      
+      // 创建历史项
+      const historyItem = document.createElement('div');
+      historyItem.className = 'p-2 bg-dark rounded hover:bg-gray-700/30 cursor-pointer transition-colors text-gray-300';
+      historyItem.textContent = data.length > 30 ? data.substring(0, 30) + '...' : data;
+      historyItem.title = data;
+      
+      // 点击历史项填充到发送区
+      historyItem.addEventListener('click', () => {
+        sendArea.value = data;
+        sendArea.focus();
+      });
+      
+      // 添加到历史容器
+      sendHistoryContainer.prepend(historyItem);
+      
+      // 限制历史记录数量
+      if (sendHistoryContainer.children.length > 10) {
+        sendHistoryContainer.removeChild(sendHistoryContainer.lastChild);
+      }
+    }
+    
+    // 显示消息
+    function showMessage(container, message, className = '') {
+      const messageElement = document.createElement('div');
+      messageElement.className = className;
+      messageElement.textContent = message;
+      
+      // 清空初始提示
+      if (container.innerHTML.includes('等待接收数据...')) {
+        container.innerHTML = '';
+      }
+      
+      container.appendChild(messageElement);
+      container.appendChild(document.createElement('br'));
+      
+      // 自动滚动
+      if (autoScroll) {
+        container.scrollTop = container.scrollHeight;
+      }
+    }
+    
+    // 清空接收区
+    function clearReceiveArea() {
+      receiveArea.innerHTML = '<div class="text-gray-500 italic">等待接收数据...</div>';
+    }
+    
+    // 清空发送区
+    function clearSendArea() {
+      sendArea.value = '';
+      sendArea.focus();
+    }
+    
+    // 切换自动滚动
+    function toggleAutoScroll() {
+      autoScroll = !autoScroll;
+      autoScrollBtn.innerHTML = autoScroll 
+        ? '<i class="fa fa-arrow-down mr-1"></i>自动滚动(开)' 
+        : '<i class="fa fa-arrow-down mr-1"></i>自动滚动(关)';
+      
+      autoScrollBtn.classList.toggle('bg-primary/20');
+      autoScrollBtn.classList.toggle('bg-gray-700');
+      
+      // 如果开启自动滚动，立即滚动到底部
+      if (autoScroll) {
+        receiveArea.scrollTop = receiveArea.scrollHeight;
+      }
+    }
+  </script>
+</body>
+</html>
